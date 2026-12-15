@@ -15,7 +15,7 @@ jobs:
       contents: write
     name: Update Athena test server badges
     runs-on: ubuntu-latest
-    if: vars.ATHENA_DELIVERY_ENABLED == 'true' && (github.event.label.name == 'lock:athena-test1' || github.event.label.name == 'lock:athena-test2')
+    if: github.event.label.name == 'lock:athena-test1' || github.event.label.name == 'lock:athena-test2'
 
     steps:
       - name: Get badge id

@@ -25,8 +25,7 @@ jobs:
   plan:
     if: >-
       github.event_name != 'workflow_dispatch' ||
-      (github.repository == 'ls1intum/Athena' && github.ref == 'refs/heads/main' &&
-      vars.ATHENA_DELIVERY_ENABLED == 'true')
+      (github.repository == 'ls1intum/Athena' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -159,8 +158,7 @@ jobs:
     needs: plan
     if: >-
       github.event_name == 'workflow_dispatch' && github.repository == 'ls1intum/Athena' &&
-      github.ref == 'refs/heads/main' && vars.ATHENA_DELIVERY_ENABLED == 'true' &&
-      needs.plan.outputs.matrix != '[]'
+      github.ref == 'refs/heads/main' && needs.plan.outputs.matrix != '[]'
     runs-on: ubuntu-latest
     env:
       MATRIX: ${{ needs.plan.outputs.matrix }}
@@ -187,7 +185,7 @@ jobs:
     needs: [plan, build, check-registry]
     if: >-
       github.event_name == 'workflow_dispatch' && github.repository == 'ls1intum/Athena' &&
-      github.ref == 'refs/heads/main' && vars.ATHENA_DELIVERY_ENABLED == 'true'
+      github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       packages: write

@@ -22,9 +22,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: >-
-      github.repository == 'ls1intum/Athena' && github.ref == 'refs/heads/main' &&
-      vars.ATHENA_DELIVERY_ENABLED == 'true'
+    if: github.repository == 'ls1intum/Athena' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
       branch: ${{ steps.source.outputs.branch }}
@@ -135,7 +133,6 @@ jobs:
 
   update-badge:
     needs: deploy
-    if: vars.ATHENA_DELIVERY_ENABLED == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
