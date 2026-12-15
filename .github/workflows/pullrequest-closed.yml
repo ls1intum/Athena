@@ -12,7 +12,6 @@ permissions:
 jobs:
   # If a PR is closed, the testserver lock should be removed and corresponding badges updated
   process_labels:
-    if: vars.ATHENA_DELIVERY_ENABLED == 'true'
     name: Process labels
     runs-on: ubuntu-latest
     outputs:

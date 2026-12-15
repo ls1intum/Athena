@@ -14,11 +14,10 @@ permissions:
 jobs:
   # Disallow adding testserver locks to PRs manually
   noManualSetOfLockLabel:
-    if: vars.ATHENA_DELIVERY_ENABLED == 'true'
+    if: startsWith(github.event.label.name, 'lock:athena-test')
     runs-on: ubuntu-latest
     steps:
       - uses: actions-ecosystem/action-remove-labels@v1
-        if: vars.ATHENA_DELIVERY_ENABLED == 'true' && startsWith(github.event.label.name, 'lock:athena-test')
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           labels: |
