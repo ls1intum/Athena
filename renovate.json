@@ -20,5 +20,9 @@
     "* 0-4 * * *"
   ],
   "updateNotScheduled": false,
-  "commitMessagePrefix": "`Athena`:"
+  "commitMessagePrefix": "`Athena`:",
+  "enabledManagers": [
+    "dockerfile",
+    "docker-compose"
+  ]
 }
