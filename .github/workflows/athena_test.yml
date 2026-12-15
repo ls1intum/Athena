@@ -1,0 +1,154 @@
+name: Athena - Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+      - name: Install poetry
+        run: pipx install poetry
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: "poetry"
+          cache-dependency-path: poetry.lock
+      - name: Configure Poetry for in-project virtual environments
+        run: poetry config virtualenvs.in-project true
+      - name: Install athena dependencies
+        run: poetry install --with dev
+      - name: Install all modules
+        run: |
+          poetry run python scripts/install_modules.py
+      - name: Run tests
+        run: |
+          mkdir -p test-results
+          # Set up Python path like test_modules.py does
+          export PYTHONPATH="$PWD:$PWD/llm_core"
+
+          # Track overall test success
+          overall_success=true
+
+          # Run tests for each module using its own virtual environment
+          for module in modules/programming/module_programming_llm modules/text/module_text_llm modules/modeling/module_modeling_llm; do
+            if [ -d "$module/.venv" ]; then
+              echo "Running tests for $module..."
+              # Install locked test dependencies and CI-only coverage tooling
+              poetry -C "$module" install --with test --no-interaction --no-ansi
+              "$module/.venv/bin/python" -m pip install coverage
+
+              # Extract module name for coverage data file
+              module_name=$(echo $module | sed 's|modules/||' | sed 's|/|_|g')
+
+              # Run tests with coverage using the module's environment
+              # Coverage will only measure the actual module source code, not test files
+              if ! "$module/.venv/bin/python" -m coverage run --rcfile=.coveragerc --data-file=".coverage.${module_name}" -m pytest tests/$module/mock --junitxml="test-results/${module_name}_mock.xml"; then
+                echo "Tests failed for $module"
+                overall_success=false
+              fi
+              # Keep shared tests in a separate process to preserve the mock suites' pytest root and import paths.
+              if [ "$module" = "modules/text/module_text_llm" ]; then
+                if ! "$module/.venv/bin/python" -m coverage run --append --rcfile=.coveragerc --data-file=".coverage.${module_name}" -m pytest llm_core/tests --junitxml="test-results/${module_name}_common_mock.xml"; then
+                  echo "Shared LLM tests failed for $module"
+                  overall_success=false
+                fi
+              fi
+              # Generate coverage reports for this module (XML for CI + HTML for viewing)
+              "$module/.venv/bin/python" -m coverage xml --rcfile=.coveragerc --data-file=".coverage.${module_name}" -o "test-results/${module_name}_coverage.xml"
+              "$module/.venv/bin/python" -m coverage html --rcfile=.coveragerc --data-file=".coverage.${module_name}" -d "test-results/${module_name}_html"
+            else
+              echo "Virtual environment not found for $module"
+              overall_success=false
+            fi
+          done
+
+          # Exit with failure if any tests failed
+          if [ "$overall_success" = false ]; then
+            exit 1
+          fi
+
+          # Combine coverage data to avoid duplicates
+          echo "📊 Combining Coverage Data..."
+          echo "============================"
+          python3 combine_coverage.py test-results/combined_coverage.xml test-results/programming_module_programming_llm_coverage.xml test-results/text_module_text_llm_coverage.xml test-results/modeling_module_modeling_llm_coverage.xml
+
+          # Generate combined HTML coverage report
+          echo "📊 Generating Combined HTML Coverage Report..."
+          echo "============================================="
+          poetry run pip install coverage
+          # Create a combined coverage database from individual .coverage files
+          poetry run coverage combine .coverage.programming_module_programming_llm .coverage.text_module_text_llm .coverage.modeling_module_modeling_llm
+          poetry run coverage html --rcfile=.coveragerc -d test-results/combined_html
+
+          # Display combined coverage report in CI and capture for the job summary
+          echo "📊 Combined Coverage Report:"
+          echo "============================"
+          python3 combine_coverage.py --summary test-results/combined_coverage.xml test-results/programming_module_programming_llm_coverage.xml test-results/text_module_text_llm_coverage.xml test-results/modeling_module_modeling_llm_coverage.xml | tee test-results/coverage_table.txt
+
+      - name: Upload JUnit Test Results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: junit-results
+          path: test-results/*_mock.xml
+
+      - name: Upload Coverage Reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-reports
+          path: |
+            test-results/*_coverage.xml
+            test-results/combined_coverage.xml
+            test-results/coverage_table.txt
+            test-results/*_html/
+            test-results/combined_html/
+  report:
+    name: Test results and code coverage
+    runs-on: ubuntu-latest
+    if: always()
+    needs: [test]
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+      - name: Download all JUnit results
+        uses: actions/download-artifact@v8
+        with:
+          name: junit-results
+          path: all-test-results
+      - name: Download coverage reports
+        uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: coverage-reports
+          path: coverage-reports
+      - name: Test Report Summary
+        id: test-report
+        uses: mikepenz/action-junit-report@v6
+        with:
+          report_paths: "all-test-results/**/*_mock.xml"
+          annotate_only: true
+          check_name: "Athena Test Report"
+          require_tests: true
+          require_passed_tests: false
+          detailed_summary: true
+      - name: Add coverage results to job summary
+        if: always()
+        run: |
+          {
+            echo '### Coverage by package'
+            echo
+            if [ -f coverage-reports/coverage_table.txt ] && grep -q '^| Package | Line Rate | Branch Rate | Status |$' coverage-reports/coverage_table.txt; then
+              sed -n '/^| Package | Line Rate | Branch Rate | Status |$/,$p' coverage-reports/coverage_table.txt
+            else
+              echo 'Coverage report unavailable; see the test job logs.'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

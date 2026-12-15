@@ -1,0 +1,39 @@
+name: Pull Request Label Removal
+
+on:
+  pull_request_target:
+    types: [unlabeled]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  update_badges:
+    permissions:
+      contents: write
+    name: Update Athena test server badges
+    runs-on: ubuntu-latest
+    if: vars.ATHENA_DELIVERY_ENABLED == 'true' && (github.event.label.name == 'lock:athena-test1' || github.event.label.name == 'lock:athena-test2')
+
+    steps:
+      - name: Get badge id
+        id: env
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const labelName = context.payload.label.name;
+            const badge = labelName.replace(/^lock:athena-test/, '');
+            core.setOutput('BADGE', badge);
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Update badge
+        uses: RubbaBoy/BYOB@v1.3.0
+        with:
+          name: "athena-test${{ steps.env.outputs.BADGE }}"
+          label: "athena-test${{ steps.env.outputs.BADGE }}.aet.cit.tum.de"
+          status: ${{ github.event.pull_request.head.ref }}
+          color: green
+          github_token: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,35 @@
+name: Athena - Prospector Linting
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  prospector:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Check out code
+      uses: actions/checkout@v7
+
+    - name: Install poetry
+      run: pipx install poetry
+
+    - name: Set up Python
+      uses: actions/setup-python@v7
+      with:
+        python-version: '3.11'
+        cache: 'poetry'
+
+    - name: Install dependencies
+      run: |
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+        poetry install --with dev
+        poetry run install_all
+
+    - name: Run Prospector
+      run: poetry run lint_all

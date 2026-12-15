@@ -19,30 +19,28 @@ Athena provides multiple ways to execute tests depending on your needs:
 4.  **All Tests**: Comprehensive test suite execution
 
 **Python and Poetry Setup**: Ensure you have completed the
-`setup_install` guide
+[Python and Poetry setup](../setup/install.md)
 
 # Test Execution Methods
 
 ## Method 1: Centralized Test Execution
 
-From the `athena/tests/` directory:
+Run these commands from the repository root.
 
 ### Mock Tests Only
 
 ``` bash
-cd athena/tests
 poetry run test_all
 ```
 
 ### Include Real Tests
 
 ``` bash
-cd athena/tests
 poetry run test_all --include-real
 ```
 
 **Note**: The `test_all` command is a short way for executing the script
-`test_modules.py` from `athena/scripts/` directory.
+`scripts/test_modules.py`.
 
 ## Method 2: Individual Module Testing
 
@@ -54,7 +52,7 @@ directory and use its virtual environment. Here are examples for
 
 ``` bash
 # Navigate to the text module
-cd athena/modules/text/module_text_llm
+cd modules/text/module_text_llm
 
 # Activate the module's virtual environment
 source .venv/bin/activate
@@ -90,7 +88,7 @@ variables by coping the `.env` file to `.env.example`:
 Real tests use exercise data stored in JSON format:
 
 **Location**:
-`athena/tests/modules/{module_type}/module_{module_name}/real/data/exercises/`
+`tests/modules/{module_type}/module_{module_name}/real/data/exercises/`
 
 **Format**: Each exercise file contains:
 

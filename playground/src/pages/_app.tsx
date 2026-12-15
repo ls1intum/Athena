@@ -18,6 +18,10 @@ import { BaseInfoProvider } from "@/hooks/base_info_context";
 loader.config({ paths: { vs: "https://cdn.jsdelivr.net/npm/monaco-editor@0.58.0/min/vs" } });
 
 const queryClient = new QueryClient()
+const repository = "https://github.com/ls1intum/Athena";
+const commitSha = process.env.NEXT_PUBLIC_ATHENA_COMMIT_SHA;
+const prNumber = process.env.NEXT_PUBLIC_ATHENA_PR_NUMBER;
+const isMainBuild = process.env.NEXT_PUBLIC_ATHENA_IS_DEVELOP === "true";
 
 export default function App({ Component, pageProps }: AppProps) {
   return (
@@ -32,29 +36,22 @@ export default function App({ Component, pageProps }: AppProps) {
         </BaseInfoProvider>
       </QueryClientProvider>
       <footer className="p-4 text-gray-400 border-t border-gray-800 text-xs">
-        {
-          process.env.NEXT_PUBLIC_ATHENA_IS_DEVELOP === 'true' ? <>
-            <span>develop</span>&nbsp;-&nbsp;
-            <a href={`https://github.com/ls1intum/edutelligence/commit/${process.env.NEXT_PUBLIC_ATHENA_COMMIT_SHA}`} target="_blank" className="text-primary-500 hover:text-primary-400 hover:underline">
-              Commit:&nbsp;{(process.env.NEXT_PUBLIC_ATHENA_COMMIT_SHA ?? '').slice(0, 7)}
-            </a>&nbsp;-&nbsp;
-            </> : (
-            process.env.NEXT_PUBLIC_ATHENA_COMMIT_SHA ? <>
-              <a href={`https://github.com/ls1intum/edutelligence/pull/${process.env.NEXT_PUBLIC_ATHENA_PR_NUMBER}`} target="_blank" className="text-primary-500 hover:text-primary-400 hover:underline">
-                PR&nbsp;#{process.env.NEXT_PUBLIC_ATHENA_PR_NUMBER}:&nbsp;
-                {process.env.NEXT_PUBLIC_ATHENA_PR_TITLE}
-              </a>&nbsp;-&nbsp;
-              <a href={`https://github.com/ls1intum/edutelligence/pull/${process.env.NEXT_PUBLIC_ATHENA_PR_NUMBER}/commits/${process.env.NEXT_PUBLIC_ATHENA_COMMIT_SHA}`} target="_blank" className="text-primary-500 hover:text-primary-400 hover:underline">
-                Commit:&nbsp;{(process.env.NEXT_PUBLIC_ATHENA_COMMIT_SHA ?? '').slice(0, 7)}
-              </a>&nbsp;-&nbsp;
-              <span>
-                Last update:&nbsp;{process.env.NEXT_PUBLIC_ATHENA_PR_LAST_UPDATE}
-              </span>
-            </> : (
-              <span>Local build</span>
-            )
-          )
-        }
+        {commitSha ? (
+          <>
+            {isMainBuild && <><span>main</span>&nbsp;-&nbsp;</>}
+            {prNumber && (
+              <>
+                <a href={`${repository}/pull/${prNumber}`} target="_blank" className="text-primary-500 hover:text-primary-400 hover:underline">
+                  PR&nbsp;#{prNumber}:&nbsp;{process.env.NEXT_PUBLIC_ATHENA_PR_TITLE}
+                </a>&nbsp;-&nbsp;
+              </>
+            )}
+            <a href={`${repository}/commit/${commitSha}`} target="_blank" className="text-primary-500 hover:text-primary-400 hover:underline">
+              Commit:&nbsp;{commitSha.slice(0, 7)}
+            </a>
+            {prNumber && <>&nbsp;-&nbsp;<span>Last update:&nbsp;{process.env.NEXT_PUBLIC_ATHENA_PR_LAST_UPDATE}</span></>}
+          </>
+        ) : <span>Local build</span>}
       </footer>
     </>
   );

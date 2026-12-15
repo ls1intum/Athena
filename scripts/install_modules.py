@@ -10,6 +10,7 @@ def main():
         "athena",
         "modules/programming/module_example",
         "modules/programming/module_programming_llm",
+        "modules/programming/module_programming_quality_llm",
         "modules/text/module_text_llm",
         "modules/text/module_text_cofee",
         "modules/programming/module_programming_themisml",

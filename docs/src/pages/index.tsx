@@ -25,7 +25,7 @@ function HomepageHeader() {
             </Link>
             <Link
               className="button button--link button--lg"
-              href="https://github.com/ls1intum/edutelligence/tree/main/athena">
+              href="https://github.com/ls1intum/Athena">
               View the repository
             </Link>
           </div>

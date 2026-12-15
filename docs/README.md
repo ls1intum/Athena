@@ -17,18 +17,15 @@ If you are new to Markdown, the [Markdown Guide](https://www.markdownguide.org/)
 
 ## Hosting & deployment
 
-- **Primary:** Publish the generated `build/` folder to the environment that serves Athena docs (e.g., GitHub Pages or internal infrastructure). Update `docusaurus.config.ts` `url`/`baseUrl` when the canonical domain is known.
-- **Previews:** Use `npm run serve` locally or your CI previews (if configured) so reviewers can validate documentation changes before merging.
-
-Document future CI/CD setup here once the pipeline is finalized.
+The site uses `/Athena/` on [GitHub Pages](https://ls1intum.github.io/Athena/). Use `npm run serve` to preview the generated `build/` folder locally.
 
 ## Installing Docusaurus locally
 
-Docusaurus requires **Node.js 20+**. Install dependencies once:
+Use Node.js 24 and run these commands from the repository root.
 
 ```bash
-cd athena/docs
-npm install
+cd docs
+npm ci
 ```
 
 ## Running the dev server
@@ -37,7 +34,7 @@ npm install
 npm start
 ```
 
-This launches <http://localhost:3000> with hot reload so you can edit Markdown and immediately preview it.
+The development server serves <http://localhost:3000/Athena/> and reloads as you edit.
 
 ## Building the docs
 
@@ -77,7 +74,7 @@ Add a `.md` or `.mdx` file beneath `docs/` (or the eventual `user/`, `dev/`, `ad
 
 ## Useful references
 
-- [Athena repository](https://github.com/ls1intum/edutelligence)
+- [Athena repository](https://github.com/ls1intum/Athena)
 - [Docusaurus Documentation](https://docusaurus.io/docs)
 - [Markdown Guide](https://www.markdownguide.org/)
 

@@ -1,0 +1,21 @@
+"github":
+  - changed-files:
+      - any-glob-to-any-file: [".github/**"]
+"documentation":
+  - changed-files:
+      - any-glob-to-any-file: ["docs/**", "README.md"]
+"docker":
+  - changed-files:
+      - any-glob-to-any-file: ["**/Dockerfile", "docker-compose*.yml"]
+"modules":
+  - changed-files:
+      - any-glob-to-any-file: ["modules/**"]
+"playground":
+  - changed-files:
+      - any-glob-to-any-file: ["playground/**"]
+"assessment_module_manager":
+  - changed-files:
+      - any-glob-to-any-file: ["assessment_module_manager/**"]
+"llm_core":
+  - changed-files:
+      - any-glob-to-any-file: ["llm_core/**"]

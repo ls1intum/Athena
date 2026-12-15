@@ -19,12 +19,12 @@ const config: Config = {
   url: 'https://ls1intum.github.io',
   // Set the /<baseUrl>/ pathname under which your site is served
   // For GitHub pages deployment, it is often '/<projectName>/'
-  baseUrl: '/edutelligence/athena/',
+  baseUrl: '/Athena/',
 
   // GitHub pages deployment config.
   // If you aren't using GitHub pages, you don't need these.
   organizationName: 'ls1intum', // Usually your GitHub org/user name.
-  projectName: 'edutelligence', // Usually your repo name.
+  projectName: 'Athena', // Usually your repo name.
 
   onBrokenLinks: 'throw',
 
@@ -44,7 +44,7 @@ const config: Config = {
           sidebarPath: './sidebars.ts',
           // Please change this to your repo.
           // Remove this to remove the "edit this page" links.
-          editUrl: 'https://github.com/ls1intum/edutelligence/tree/main/athena/docs/',
+          editUrl: 'https://github.com/ls1intum/Athena/tree/main/docs/',
         },
         blog: false,
         theme: {
@@ -112,7 +112,7 @@ const config: Config = {
           position: 'right',
         },
         {
-          href: 'https://github.com/ls1intum/edutelligence/tree/main/athena',
+          href: 'https://github.com/ls1intum/Athena',
           label: 'GitHub',
           position: 'right',
         },
@@ -143,7 +143,7 @@ const config: Config = {
           items: [
             {
               label: 'GitHub Discussions',
-              href: 'https://github.com/ls1intum/edutelligence/discussions',
+              href: 'https://github.com/ls1intum/Athena/discussions',
             },
           ],
         },
@@ -152,7 +152,7 @@ const config: Config = {
           items: [
             {
               label: 'GitHub',
-              href: 'https://github.com/ls1intum/edutelligence/tree/main/athena',
+              href: 'https://github.com/ls1intum/Athena',
             },
           ],
         },

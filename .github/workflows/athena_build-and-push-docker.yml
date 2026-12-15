@@ -1,0 +1,222 @@
+name: Athena - Build Docker Images
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Open Athena PR to publish. Leave blank for main or a release.
+        type: string
+      release_tag:
+        description: Published release tag, such as v3.10.0. Leave blank for main or a PR.
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: athena-images-${{ github.event_name == 'workflow_dispatch' && 'delivery' || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
+jobs:
+  plan:
+    if: >-
+      github.event_name != 'workflow_dispatch' ||
+      (github.repository == 'ls1intum/Athena' && github.ref == 'refs/heads/main' &&
+      vars.ATHENA_DELIVERY_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+      sha: ${{ steps.select.outputs.sha }}
+      tag: ${{ steps.select.outputs.tag }}
+      pr_number: ${{ steps.source.outputs.pr_number }}
+      pr_title: ${{ steps.source.outputs.pr_title }}
+      pr_last_update: ${{ steps.source.outputs.pr_last_update }}
+    steps:
+      - name: Resolve source
+        id: source
+        uses: actions/github-script@v9
+        env:
+          PR_NUMBER: ${{ inputs.pr_number }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        with:
+          script: |
+            const repo = context.repo;
+            const prNumber = process.env.PR_NUMBER;
+            const releaseTag = process.env.RELEASE_TAG;
+            let pr = context.payload.pull_request;
+            if (prNumber && releaseTag) {
+              throw new Error('Choose a pull request or a release.');
+            }
+            if (prNumber) {
+              if (!/^[1-9][0-9]*$/.test(prNumber)) throw new Error('Enter a pull request number.');
+              pr = (await github.rest.pulls.get({ ...repo, pull_number: Number(prNumber) })).data;
+              if (pr.state !== 'open' || pr.base.ref !== 'main' || pr.head.repo?.full_name !== pr.base.repo.full_name) {
+                throw new Error('Publishing requires an open Athena pull request from this repository targeting main.');
+              }
+            }
+            if (releaseTag) {
+              if (!/^v[0-9]+\.[0-9]+(?:\.[0-9]+)?(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?$/.test(releaseTag) || releaseTag.length > 121) {
+                throw new Error('Enter a release tag such as v3.10.0.');
+              }
+              const { data: release } = await github.rest.repos.getReleaseByTag({ ...repo, tag: releaseTag });
+              if (release.draft || !release.published_at) throw new Error('Publish the GitHub release first.');
+            }
+            core.setOutput('ref', pr?.head.sha ?? (releaseTag ? `refs/tags/${releaseTag}` : context.sha));
+            core.setOutput('base', context.eventName === 'pull_request' ? pr.base.sha : '--all');
+            core.setOutput('pr_number', pr?.number ?? '');
+            core.setOutput('pr_title', pr?.title ?? '');
+            core.setOutput('pr_last_update', pr?.updated_at ?? '');
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.source.outputs.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check out the delivery selector from main
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: .workflow-source
+          persist-credentials: false
+      - name: Select image contexts and tag
+        id: select
+        env:
+          DIFF_BASE: ${{ steps.source.outputs.base }}
+          PR_NUMBER: ${{ steps.source.outputs.pr_number }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          if [[ -n "$RELEASE_TAG" ]]; then
+            git merge-base --is-ancestor "$sha" "$GITHUB_SHA"
+            tag="athena-$RELEASE_TAG"
+          elif [[ -n "$PR_NUMBER" ]]; then
+            tag="athena-pr${PR_NUMBER}-${sha}"
+          else
+            tag="athena-main-${sha}"
+          fi
+          selector=.github/scripts/athena_images-to-build.sh
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            selector=".workflow-source/$selector"
+          fi
+          contexts=$("./$selector" "$DIFF_BASE")
+          matrix=$(jq -Rn -c --arg contexts "$contexts" \
+            '$contexts | split("\n") | map(select(length > 0) | {context: ., name: (split("/") | last)})')
+          printf 'matrix=%s\nsha=%s\ntag=%s\n' "$matrix" "$sha" "$tag" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.matrix != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      IMAGE_CONTEXT: ${{ matrix.context }}
+      IMAGE_NAME: ${{ matrix.name }}
+      SHA: ${{ needs.plan.outputs.sha }}
+      PR_NUMBER: ${{ needs.plan.outputs.pr_number }}
+      PR_TITLE: ${{ needs.plan.outputs.pr_title }}
+      PR_LAST_UPDATE: ${{ needs.plan.outputs.pr_last_update }}
+      IS_MAIN: ${{ needs.plan.outputs.pr_number == '' && inputs.release_tag == '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - name: Build image without registry credentials
+        run: |
+          if [[ "$IMAGE_NAME" == playground ]]; then
+            docker build --tag athena-playground \
+              --build-arg "ATHENA_IS_DEVELOP=$IS_MAIN" \
+              --build-arg "ATHENA_COMMIT_SHA=$SHA" \
+              --build-arg "ATHENA_PR_NUMBER=$PR_NUMBER" \
+              --build-arg "ATHENA_PR_TITLE=$PR_TITLE" \
+              --build-arg "ATHENA_PR_LAST_UPDATE=$PR_LAST_UPDATE" \
+              "$IMAGE_CONTEXT"
+          else
+            docker compose -p athena build "$IMAGE_NAME"
+          fi
+      - name: Save image for delivery
+        if: github.event_name == 'workflow_dispatch'
+        run: docker image save "athena-$IMAGE_NAME" --output image.tar
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: image-${{ matrix.name }}
+          path: image.tar
+          compression-level: 0
+          retention-days: 1
+
+  check-registry:
+    needs: plan
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository == 'ls1intum/Athena' &&
+      github.ref == 'refs/heads/main' && vars.ATHENA_DELIVERY_ENABLED == 'true' &&
+      needs.plan.outputs.matrix != '[]'
+    runs-on: ubuntu-latest
+    env:
+      MATRIX: ${{ needs.plan.outputs.matrix }}
+      TAG: ${{ needs.plan.outputs.tag }}
+    steps:
+      - name: Verify the tag is available on both registries for every image
+        run: |
+          names=$(jq -er '.[].name' <<< "$MATRIX")
+          while IFS= read -r name; do
+            for registry in ghcr.io/ls1intum docker.io/ls1tum; do
+              image="$registry/athena_$name:$TAG"
+              if result=$(docker manifest inspect "$image" 2>&1); then
+                echo "Tag already exists on $image."
+                exit 1
+              fi
+              case "$result" in
+                'no such manifest:'* | 'manifest unknown') ;;
+                *) printf 'Could not verify %s\n%s\n' "$image" "$result" >&2; exit 1 ;;
+              esac
+            done
+          done <<< "$names"
+
+  publish:
+    needs: [plan, build, check-registry]
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository == 'ls1intum/Athena' &&
+      github.ref == 'refs/heads/main' && vars.ATHENA_DELIVERY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      IMAGE_NAME: ${{ matrix.name }}
+      TAG: ${{ needs.plan.outputs.tag }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: image-${{ matrix.name }}
+      - name: Load the built image
+        run: docker image load --input image.tar
+      - uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish the selected tag
+        run: |
+          for registry in ghcr.io/ls1intum docker.io/ls1tum; do
+            image="$registry/athena_$IMAGE_NAME:$TAG"
+            docker image tag "athena-$IMAGE_NAME" "$image"
+            docker image push "$image"
+          done

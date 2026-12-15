@@ -8,20 +8,31 @@ this repository using Docker.
 ## Build and start with local images
 
 ```bash
-docker-compose up --build
+docker compose up --build
 ```
 
 The assessment module manager API will be available at [http://localhost:5100](http://localhost:5100).
 
-## Start with remote images
+## Published images
+
+Run Compose from the Athena repository root. Prepare `deployments.ini` and
+`modules.ini` in that directory. Use `assessment_module_manager/deployments.ini`
+and `assessment_module_manager/modules.docker.ini` as templates. Set the LMS URL
+in `deployments.ini` and keep any module-specific overrides in `modules.ini`.
+Copy `env_example/` to `athena-env/` and set your deployment values there.
 
 ```bash
-ATHENA_ENV_DIR=some-path \
+ATHENA_ENV_DIR=./athena-env \
 ATHENA_DOMAIN=athena.example.com \
 ATHENA_TLS_CERT_FILE=/path/to/server.fullchain.pem \
 ATHENA_TLS_KEY_FILE=/path/to/server.privkey.pem \
 docker compose -f docker-compose.prod.yml up
 ```
+
+Compose uses the published `v3.9` Athena images by default. To use another
+published build, set `ATHENA_TAG` to its exact tag. Standalone tags use
+`athena-v<VERSION>` for releases, `athena-main-<SHA>` for main builds, and
+`athena-pr<NUMBER>-<SHA>` for pull requests.
 
 The `ATHENA_ENV_DIR` is expected to contain environment files `assessment_module_manager.env` and `module_something.env`. The `ATHENA_DOMAIN` environment variable is used to configure the domain name of the assessment module manager API. The assessment module manager API will be available at [https://athena.example.com](https://athena.example.com) (depending on the `ATHENA_DOMAIN` environment variable).
 

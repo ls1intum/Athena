@@ -41,7 +41,7 @@ Artemis's selection of an Athena module is separate from `AiSelectionDecision`. 
 - `LOCAL_AI` requires a compatible local configuration and otherwise returns an unavailable-selection response; and
 - other supported decisions execute in the module's AI-selection context.
 
-Classical modules and explicitly configured modules do not automatically acquire this selection behavior. See the implementation READMEs for [LLM programming modules](https://github.com/ls1intum/edutelligence/tree/main/athena/modules/programming/module_programming_llm), [LLM quality modules](https://github.com/ls1intum/edutelligence/tree/main/athena/modules/programming/module_programming_quality_llm), [LLM modeling modules](https://github.com/ls1intum/edutelligence/tree/main/athena/modules/modeling/module_modeling_llm), [LLM text modules](https://github.com/ls1intum/edutelligence/tree/main/athena/modules/text/module_text_llm), and the classical module directories.
+Classical modules and explicitly configured modules do not automatically acquire this selection behavior. See the implementation READMEs for [LLM programming modules](https://github.com/ls1intum/Athena/tree/main/modules/programming/module_programming_llm), [LLM quality modules](https://github.com/ls1intum/Athena/tree/main/modules/programming/module_programming_quality_llm), [LLM modeling modules](https://github.com/ls1intum/Athena/tree/main/modules/modeling/module_modeling_llm), [LLM text modules](https://github.com/ls1intum/Athena/tree/main/modules/text/module_text_llm), and the classical module directories.
 
 ## 4. Programming-repository boundary
 

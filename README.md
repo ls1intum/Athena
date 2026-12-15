@@ -1,18 +1,29 @@
-# Athena: A system to support (semi-)automated assessment of exercises
-
----
-> **Note**
-> **Looking for Athena, the reference implementation of CoFee by Jan-Philip Bernius?**
-> → https://github.com/ls1intum/Athena-CoFee
----
-
+# Athena
 
 ![Athena Logo](./playground/public/logo.png)
 
-## What is Athena?
-Athena is an advanced system designed to assist educators by providing (semi-)automated assessments for various types of academic exercises. Through its integration with learning management systems (LMS), Athena offers an efficient and innovative way to evaluate students' work in large courses. The system has been expanded from its original focus on textual exercises to now include support for programming exercises and has plans for future support of additional exercise types such as UML modeling and mathematics.
+Athena helps instructors assess text, programming, and modeling exercises. Its assessment modules can suggest feedback for submissions in [Artemis](https://github.com/ls1intum/Artemis).
 
-**Documentation:** [https://ls1intum.github.io/edutelligence/athena/](https://ls1intum.github.io/edutelligence/athena/)
+[Documentation](https://ls1intum.github.io/Athena/) · [Installation](https://ls1intum.github.io/Athena/docs/dev/setup/install) · [Docker setup](https://ls1intum.github.io/Athena/docs/dev/run/docker) · [Issues](https://github.com/ls1intum/Athena/issues)
+
+The original CoFee reference implementation is available in [Athena-CoFee](https://github.com/ls1intum/Athena-CoFee).
+
+## Artemis compatibility
+
+These Athena versions shipped with EduTelligence. The links point to the releases that contain Athena. Future standalone releases will get a row after testing with Artemis.
+
+| Artemis | Athena release |
+| --- | --- |
+| 10.9.x | [3.9.x](https://github.com/ls1intum/edutelligence/releases/tag/v3.9) |
+| 10.8.x | [3.8.x](https://github.com/ls1intum/edutelligence/releases/tag/v3.8) |
+| 10.7.x | [3.7.x](https://github.com/ls1intum/edutelligence/releases/tag/v3.7) |
+| 10.6.x | [3.6.x](https://github.com/ls1intum/edutelligence/releases/tag/v3.6) |
+| 10.5.x | [3.5.x](https://github.com/ls1intum/edutelligence/releases/tag/v3.5) |
+| 10.4.x | [3.4.x](https://github.com/ls1intum/edutelligence/releases/tag/v3.4) |
+| 10.3.x | [3.3.x](https://github.com/ls1intum/edutelligence/releases/tag/v3.3) |
+| 10.2.x | [3.2.x](https://github.com/ls1intum/edutelligence/releases/tag/v3.2) |
+| 10.1.x | [3.1.x](https://github.com/ls1intum/edutelligence/releases/tag/v3.1) |
+| 10.0.x | [3.0.x](https://github.com/ls1intum/edutelligence/releases/tag/v3.0) |
 
 ## LLM cost reporting
 

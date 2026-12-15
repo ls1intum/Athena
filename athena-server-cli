@@ -19,9 +19,9 @@
 # @param question
 interactive=true
 function user_confirmation {
-    if [ $interactive = true ]; then
-        echo $1
-        read -p "Do you want to continue? [Y/n] " response
+    if [ "$interactive" = true ]; then
+        printf '%s\n' "$1"
+        read -r -p "Do you want to continue? [Y/n] " response
         if [[ ! $response =~ ^([yY][eE][sS]|[yY])$ ]]; then
             echo "Aborted."
             exit 0
@@ -33,23 +33,25 @@ function user_confirmation {
 #
 # @param deployment host
 # @param gateway host
-# @param pr tag
-# @param pr branch
+# @param image tag
+# @param configuration ref
 # @param deployment directory
+# @param management script ref
 function docker_deploy {
-    user_confirmation "About to start a deployment of PR $3 ($4) on remote server $1 using gateway server $2"
-    hostname=$(echo "$1" | cut -d'@' -f2) # Separating hostname from user in the provided SSH connection string
+    local host=$1 gateway=$2 tag=$3 ref=$4 directory=$5 script_ref=$6
+    local hostname=${host##*@}
+    user_confirmation "Deploy Athena image tag $tag ($ref) to $host via $gateway?"
 
-    ssh -J "$2" -o "StrictHostKeyChecking=no" "$1" << COMMAND
-cd $5
-echo "Downloading docker management script..."
-curl -sSL -o athena-docker.sh https://raw.githubusercontent.com/ls1intum/edutelligence/$4/athena/athena-docker.sh
+    local remote_args
+    printf -v remote_args '%q ' "$directory" "$script_ref" "$tag" "$ref" "$hostname"
+    ssh -J "$gateway" -o "StrictHostKeyChecking=no" "$host" "bash -se -- $remote_args" <<'COMMAND'
+cd "$1"
+echo "Downloading Docker management script..."
+curl --fail --silent --show-error --location --output athena-docker.sh \
+    "https://raw.githubusercontent.com/ls1intum/Athena/$2/athena-docker.sh"
 chmod +x athena-docker.sh
-echo "Executing docker management script"
-./athena-docker.sh start $3 $4 $hostname
+./athena-docker.sh start "$3" "$4" "$5"
 echo "Deployment finished."
-echo "Cleaning up..."
-./athena-docker.sh cleanup # remove old images
 COMMAND
 }
 
@@ -68,7 +70,7 @@ function extract_help_flag {
                 exit 0
                 ;;
             \? )
-                printf "Invalid Option: -$OPTARG \n\n" 1>&2
+                printf 'Invalid option -%s\n\n' "$OPTARG" >&2
                 $callback
                 exit 1
                 ;;
@@ -81,7 +83,7 @@ function extract_help_flag {
 function general_help {
     cat << HELP
 Usage:
-  ./$(basename $0) <command> [options]
+  ./$(basename "$0") <command> [options]
 
 Commands:
   docker-deploy               Deploy to remote Athena Server.
@@ -95,13 +97,14 @@ HELP
 function docker_deploy_help {
     cat << HELP
 Usage:
-  ./$(basename $0) docker-deploy <host> [options]
+  ./$(basename "$0") docker-deploy <host> [options]
 
 Options:
   <host>                      [user@]hostname
   -g                          Gateway [user@]hostname.
   -t                          Docker tag that should be deployed.
-  -b                          GitHub branch that should be deployed.
+  -b                          Git ref for the deployment configuration.
+  -s                          Git ref for the management script (defaults to the configuration ref).
   -d                          Deployment directory
   -y                          Automatic yes to prompts. Assume "yes" as answer to all prompts and run non-interactively.
 HELP
@@ -116,7 +119,7 @@ HELP
 #
 # @param $@
 function docker_deploy_menu {
-    extract_help_flag docker_deploy_help $@
+    extract_help_flag docker_deploy_help "$@"
 
     server=$1; shift
     # Handle missing server
@@ -128,14 +131,15 @@ function docker_deploy_menu {
 
     local gateway=''
     local tag=''
-    local branch=''
+    local ref=''
+    local script_ref=''
     local directory=''
 
     local OPTIND
-    while getopts ":hyg:t:b:d:" opt; do
+    while getopts ":hyg:t:b:s:d:" opt; do
         case ${opt} in
             h )
-                deploy_help
+                docker_deploy_help
                 exit 0
                 ;;
             y )
@@ -148,20 +152,23 @@ function docker_deploy_menu {
                 tag=$OPTARG
                 ;;
             b )
-                branch=$OPTARG
+                ref=$OPTARG
+                ;;
+            s )
+                script_ref=$OPTARG
                 ;;
             d )
                 directory=$OPTARG
                 ;;
             \? )
-                printf "Invalid Option: -$OPTARG\n\n" 1>&2
+                printf 'Invalid option -%s\n\n' "$OPTARG" >&2
                 docker_deploy_help
                 exit 1
                 ;;
         esac
     done
-    if [ $OPTIND -eq 1 ]; then
-        printf "Invalid Option: backup requires an argument\n\n" 1>&2
+    if [ "$OPTIND" -eq 1 ]; then
+        printf 'Deployment options are required.\n\n' >&2
         docker_deploy_help
         exit 1
     fi
@@ -179,8 +186,8 @@ function docker_deploy_menu {
         exit 1
     fi
 
-    if [ -z "$branch" ]; then
-        printf "Require branch name to perform deployment.\n\n" 1>&2
+    if [ -z "$ref" ]; then
+        printf "A configuration Git ref is required.\n\n" 1>&2
         docker_deploy_help
         exit 1
     fi
@@ -191,7 +198,7 @@ function docker_deploy_menu {
         exit 1
     fi
 
-    docker_deploy "$server" "$gateway" "$tag" "$branch" "$directory"
+    docker_deploy "$server" "$gateway" "$tag" "$ref" "$directory" "${script_ref:-$ref}"
 }
 
 ########################################################################################################################
@@ -200,23 +207,23 @@ function docker_deploy_menu {
 
 
 # Parse options to the `athena-server-cli` command
-extract_help_flag general_help $@
+extract_help_flag general_help "$@"
 
 # read subcommand `athena-server-cli subcommand server` in variable and remove base command from argument list
 subcommand=$1; shift
 
 # Handle empty subcommand
-if [ -z $subcommand ]; then
+if [ -z "$subcommand" ]; then
     general_help
     exit 1
 fi
 
 case "$subcommand" in
     docker-deploy)
-        docker_deploy_menu $@
+        docker_deploy_menu "$@"
         ;;
     *)
-        printf "Invalid Command: $subcommand\n\n" 1>&2
+        printf 'Invalid command %s\n\n' "$subcommand" >&2
         general_help
         exit 1
         ;;

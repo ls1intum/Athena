@@ -8,18 +8,20 @@ title: Python and Poetry Setup
   manage dependencies. You can find installation instructions on the
   [Poetry website](https://python-poetry.org/docs/).
 
-You can install all dependencies of a poetry project using
+Clone Athena and install dependencies with Python 3.11.
 
-> ``` bash
-> poetry install
-> ```
+```bash
+git clone https://github.com/ls1intum/Athena.git
+cd Athena
+poetry env use python3.11
+poetry install --with dev
+poetry run install_all
+```
 
-You'll have to do this once in the following folders to set up the
-project:
-
-- `assessment_module_manager`
-- `athena`
-- `module_*` (for each module)
+To install one module, run `poetry env use python3.11` and `poetry install` in
+its directory. The modules use the `athena/` and `llm_core/` packages from the
+same checkout. Use Linux or
+[Docker](../run/docker.md) for ThemisML, which depends on a CPU build of PyTorch.
 
 :::note
 The `psycopg2` module needs PostgreSQL to be installed on your

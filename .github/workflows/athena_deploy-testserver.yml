@@ -1,0 +1,150 @@
+name: Deploy to Athena Test Server
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Open Athena pull request with published images
+        required: true
+        type: number
+      server:
+        description: Test server
+        required: true
+        type: choice
+        options: [athena-test1, athena-test2]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: athena-test-server-${{ inputs.server }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      github.repository == 'ls1intum/Athena' && github.ref == 'refs/heads/main' &&
+      vars.ATHENA_DELIVERY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      branch: ${{ steps.source.outputs.branch }}
+      host: ${{ vars.DEPLOYMENT_HOST }}
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    environment:
+      name: ${{ inputs.server == 'athena-test1' && 'Athena - Test 1' || 'Athena - Test 2' }}
+      url: ${{ format('https://{0}', vars.DEPLOYMENT_HOST) }}
+    env:
+      PR_NUMBER: ${{ inputs.pr_number }}
+      SERVER: ${{ inputs.server }}
+      DEPLOYMENT_USER: ${{ vars.DEPLOYMENT_USER }}
+      DEPLOYMENT_HOST: ${{ vars.DEPLOYMENT_HOST }}
+      DEPLOYMENT_FOLDER: ${{ vars.DEPLOYMENT_FOLDER }}
+      DEPLOYMENT_GATEWAY_USER: ${{ vars.DEPLOYMENT_GATEWAY_USER }}
+      DEPLOYMENT_GATEWAY_HOST: ${{ vars.DEPLOYMENT_GATEWAY_HOST }}
+      DEPLOYMENT_GATEWAY_PORT: ${{ vars.DEPLOYMENT_GATEWAY_PORT }}
+    steps:
+      - name: Check PR and test server lock
+        id: source
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const repo = context.repo;
+            const server = process.env.SERVER;
+            const pull = Number(process.env.PR_NUMBER);
+            if (!['athena-test1', 'athena-test2'].includes(server) || !Number.isSafeInteger(pull) || pull < 1) {
+              throw new Error('Choose a test server and enter a pull request number.');
+            }
+            const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: pull });
+            if (pr.state !== 'open' || pr.base.ref !== 'main' || pr.head.repo?.full_name !== pr.base.repo.full_name) {
+              throw new Error('Deployment requires an open Athena pull request from this repository targeting main.');
+            }
+            if (!pr.labels.some(({ name }) => name === `deploy:${server}`)) {
+              throw new Error(`Add deploy:${server} to PR #${pull} before deploying.`);
+            }
+            const locks = await github.paginate(github.rest.issues.listForRepo, {
+              ...repo, labels: `lock:${server}`, state: 'open', per_page: 100,
+            });
+            const owners = locks.filter(issue => issue.number !== pull);
+            if (owners.length) {
+              throw new Error(`${server} is locked by ${owners.map(issue => `#${issue.number}`).join(', ')}.`);
+            }
+            core.setOutput('sha', pr.head.sha);
+            core.setOutput('tag', `athena-pr${pull}-${pr.head.sha}`);
+            core.setOutput('branch', pr.head.ref);
+
+      - name: Check out the deployment CLI from main
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Check every image for the selected PR head
+        env:
+          TAG: ${{ steps.source.outputs.tag }}
+        run: |
+          mapfile -t contexts < <(./.github/scripts/athena_images-to-build.sh --all)
+          test "${#contexts[@]}" -gt 0
+          for context in "${contexts[@]}"; do
+            docker manifest inspect "docker.io/ls1tum/athena_${context##*/}:$TAG" > /dev/null
+          done
+
+      - name: Set up SSH
+        env:
+          SSH_AUTH_SOCK: /tmp/athena-ssh-agent.sock
+          GATEWAY_SSH_KEY: ${{ secrets.DEPLOYMENT_GATEWAY_SSH_KEY }}
+          DEPLOYMENT_SSH_KEY: ${{ secrets.DEPLOYMENT_SSH_KEY }}
+          DEPLOYMENT_GATEWAY_PUBLIC_KEY: ${{ vars.DEPLOYMENT_GATEWAY_PUBLIC_KEY }}
+        run: |
+          install -d -m 700 ~/.ssh
+          ssh-agent -a "$SSH_AUTH_SOCK" > /dev/null
+          ssh-add - <<< "$GATEWAY_SSH_KEY"
+          ssh-add - <<< "$DEPLOYMENT_SSH_KEY"
+          printf '%s\n' "$DEPLOYMENT_GATEWAY_PUBLIC_KEY" >> ~/.ssh/known_hosts
+
+      - name: Deploy Athena with Docker
+        env:
+          SSH_AUTH_SOCK: /tmp/athena-ssh-agent.sock
+          TAG: ${{ steps.source.outputs.tag }}
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+        run: |
+          ./athena-server-cli docker-deploy "$DEPLOYMENT_USER@$DEPLOYMENT_HOST" \
+            -g "$DEPLOYMENT_GATEWAY_USER@$DEPLOYMENT_GATEWAY_HOST:$DEPLOYMENT_GATEWAY_PORT" \
+            -t "$TAG" -b "$SOURCE_SHA" -s "$GITHUB_SHA" -d "$DEPLOYMENT_FOLDER" -y
+
+      - name: Update deployment labels
+        if: always() && steps.source.outcome == 'success'
+        uses: actions/github-script@v9
+        env:
+          DEPLOYED: ${{ job.status == 'success' }}
+        with:
+          script: |
+            const issue = { ...context.repo, issue_number: Number(process.env.PR_NUMBER) };
+            const server = process.env.SERVER;
+            const deployed = process.env.DEPLOYED === 'true';
+            await github.rest.issues.addLabels({ ...issue, labels: [deployed ? `lock:${server}` : 'deployment-error'] });
+            for (const name of [`deploy:${server}`, ...(deployed ? ['deployment-error'] : [])]) {
+              try {
+                await github.rest.issues.removeLabel({ ...issue, name });
+              } catch (error) {
+                if (error.status !== 404) throw error;
+              }
+            }
+
+  update-badge:
+    needs: deploy
+    if: vars.ATHENA_DELIVERY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Update test server badge
+        uses: RubbaBoy/BYOB@v1.3.0
+        with:
+          name: ${{ inputs.server }}
+          label: ${{ needs.deploy.outputs.host }}
+          status: ${{ needs.deploy.outputs.branch }}
+          color: red
+          github_token: ${{ secrets.GITHUB_TOKEN }}

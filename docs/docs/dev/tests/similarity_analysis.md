@@ -57,7 +57,7 @@ score ranges
 **Example Usage**:
 
 ``` bash
-# From athena/tests/modules/text/module_text_llm/real/
+# From tests/modules/text/module_text_llm/real/
 python sample_exercises.py
 ```
 
@@ -119,7 +119,7 @@ established baselines:
 **Example Usage**:
 
 ``` python
-# From athena/modules/text/module_text_llm with module's venv:
+# From modules/text/module_text_llm with module's venv:
 python ../../../tests/modules/text/module_text_llm/real/run_quality_drift_analysis.py
 ```
 
@@ -260,7 +260,7 @@ print(f"Tests: {passed_models}/{total_models} passed
 1.  **Navigate to Module Directory**:
 
     ``` bash
-    cd athena/modules/text/module_text_llm
+    cd modules/text/module_text_llm
     ```
 
 2.  **Activate Module Environment**:
@@ -288,6 +288,6 @@ The same process applies to the other modules.
 To update the test data with new submissions:
 
 ``` bash
-# From athena/tests/modules/text/module_text_llm/real/
+# From tests/modules/text/module_text_llm/real/
 python sample_exercises.py
 ```

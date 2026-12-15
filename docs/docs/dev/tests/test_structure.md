@@ -10,11 +10,11 @@ coverage for both isolated unit tests and integration tests.
 
 # Directory Structure
 
-The tests are organized under `athena/tests/` with the following
+The tests are organized under `tests/` with the following
 structure:
 
 ``` text
-athena/tests/
+tests/
 ├── pyproject.toml              # Test dependencies and configuration
 ├── poetry.lock                 # Locked dependency versions
 ├── poetry.toml                 # Poetry configuration

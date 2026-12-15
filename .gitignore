@@ -22,3 +22,20 @@ test-results/*
 **/quality_drift_report.json
 tests/modules/text/module_text_llm/real/data/exercises/
 tests/modules/modeling/module_modeling_llm/real/data/exercises/
+
+# Local tooling and deployment files
+.vscode/
+*.iml
+*.log
+node_modules/
+.prettier-cache
+.prettiercache
+.conda/
+CLAUDE.local.md
+*.swp
+*.bak
+.playwright-cli/
+.superpowers/
+/athena-env/
+/env/
+**/.pytest_cache/
