@@ -60,7 +60,7 @@
     "eslint-config-next": "15.5.29",
     "inquirer": "9.3.8",
     "jszip": "3.10.2",
-    "mysql2": "3.24.6",
+    "mysql2": "3.25.0",
     "typescript": "5.9.3"
   },
   "overrides": {
