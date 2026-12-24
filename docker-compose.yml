@@ -21,6 +21,8 @@ services:
   assessment_module_manager:
     build:
       context: ./assessment_module_manager
+      args:
+        ATHENA_VERSION: ${ATHENA_VERSION:-}
       additional_contexts:
         athena: service:athena
     depends_on:

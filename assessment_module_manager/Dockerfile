@@ -32,5 +32,8 @@ COPY . ./
 # Use modules configuration file for docker
 RUN mv ./modules.docker.ini ./modules.ini
 
+ARG ATHENA_VERSION
+ENV ATHENA_VERSION=$ATHENA_VERSION
+
 # poetry scripts don't work here
 CMD poetry run python -m assessment_module_manager
