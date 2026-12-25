@@ -118,6 +118,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
+      ATHENA_VERSION: ${{ inputs.release_tag || needs.plan.outputs.sha }}
       IMAGE_CONTEXT: ${{ matrix.context }}
       IMAGE_NAME: ${{ matrix.name }}
       SHA: ${{ needs.plan.outputs.sha }}

@@ -1,3 +1,5 @@
+import os
+
 import httpx
 from pydantic import BaseModel, Field
 from typing import Literal
@@ -31,6 +33,7 @@ class HealthResponse(BaseModel):
     Additional information about the modules is also provided.
     """
     status: Literal["ok"] = "ok"
+    version: str | None = None
     modules: dict = Field(
         examples=[[
             {
@@ -56,6 +59,7 @@ async def get_health() -> HealthResponse:
     This endpoint is not authenticated.
     """
     return HealthResponse(
+        version=os.getenv("ATHENA_VERSION") or None,
         modules={
             module.name: {
                 "url": module.url,
